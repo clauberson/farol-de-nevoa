@@ -20,6 +20,7 @@ struct Deck {
     double width, depth;
     Point travel{};
     double period = 0.0;
+    bool fragile = false;
     Point position(double time) const;
 };
 
@@ -40,6 +41,7 @@ struct Stage {
     double windStrength = 0.0;
     double windPeriod = 0.0;
     double fragileDelay = 0.0;
+    double windVelocity(double time) const;
 };
 
 extern const std::array<Stage, stageCount> stages;
@@ -47,7 +49,10 @@ extern const std::array<Stage, stageCount> stages;
 enum class Mode { Menu, Playing, Pause, Cleared, Finished };
 enum class Cue { None, Jump, Land, Relay, Checkpoint, Fall, Locked, Clear, Start };
 
-struct Controls { double x = 0.0, z = 0.0; bool jump = false; };
+struct Controls {
+    double x = 0.0, z = 0.0;
+    bool jumpPressed = false, jumpHeld = false;
+};
 
 class Game {
 public:
@@ -62,6 +67,8 @@ public:
 
     const Stage& stage() const { return stages[level]; }
     int relayCount() const { return static_cast<int>(stage().relays.size()); }
+    bool deckBroken(unsigned index) const { return fragileTimers[index] < 0.0; }
+    bool relayPresent(Point relay) const;
 
     Mode mode = Mode::Menu;
     int level = 0, selected = 0, unlocked = 0;
@@ -80,7 +87,6 @@ private:
     void place(Point location);
     void tell(const char* text, double seconds);
     double jumpBuffer = 0.0, coyote = 0.0, exitCooldown = 0.0;
-    bool jumpHeld = false;
 };
 
 } // namespace farol

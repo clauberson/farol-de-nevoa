@@ -121,10 +121,10 @@ void screenDisk(double x, double y, double radius, Color c, float alpha, bool fi
     glEnd();
 }
 
-void hudProjection(double width) {
+void hudProjection(double width, double verticalMargin = 0) {
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    glOrtho(0, width, 720, 0, -1, 1);
+    glOrtho(0, width, 720+verticalMargin, -verticalMargin, -1, 1);
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
     glDisable(GL_DEPTH_TEST);
@@ -196,7 +196,8 @@ void perspective(double aspect, Point pos, Point aim, const Palette& p) {
     glFogf(GL_FOG_END,70.f);
 }
 
-void landscape(const Palette& p, int level, double time) {
+void landscape(const Palette& p, const Game& game, double time) {
+    const int level = game.level;
     const double waterY = -4.7;
     glBegin(GL_QUADS);
     color(p.water);
@@ -210,14 +211,19 @@ void landscape(const Palette& p, int level, double time) {
         color(p.edge,a); vertex(x,waterY+0.014,z); vertex(x+length,waterY+0.014,z+0.15);
     }
     glEnd();
-    if (level == 4) {
+    const Stage& stage = game.stage();
+    if (stage.windStrength > 0.0) {
+        const double wind = stage.windVelocity(time) / stage.windStrength;
+        const double drift = stage.windVelocity(time - stage.windPeriod / 4.0) * stage.windPeriod;
         glBegin(GL_LINES);
-        for (int i=0; i<18; ++i) {
-            const double z = 4.0 + i*2.15;
-            const double x = -5.2 + wrap(time*2.4+i*1.7, 10.4);
-            color(p.sun, static_cast<float>(0.25 + 0.12*std::sin(time*3+i)));
-            vertex(x, 1.35 + std::sin(time+i)*.12, z);
-            vertex(x+1.25, 1.35 + std::sin(time+i)*.12, z);
+        for (int i = 0; i < 18; ++i) {
+            const double z = 4.0 + i * 2.15;
+            const double x = -5.2 + wrap(drift + i * 1.7, 10.4);
+            const double y = 1.35 + std::sin(time + i) * .12;
+            color(p.sun, 0.0f);
+            vertex(x - wind * 1.25, y, z);
+            color(p.sun, static_cast<float>(0.40 * std::abs(wind)));
+            vertex(x, y, z);
         }
         glEnd();
     }
@@ -250,16 +256,18 @@ void landscape(const Palette& p, int level, double time) {
     }
 }
 
-void deckArt(const Deck& d, double time, const Palette& p, int level, int index, const Game& game) {
-    const Point o = d.position(time);
-    const bool brittle = level == 5;
-    const bool broken = brittle && index < static_cast<int>(game.fragileTimers.size()) &&
-                        game.fragileTimers[static_cast<unsigned>(index)] < 0.0;
-    if (broken) return;
+void deckArt(const Deck& d, double time, const Palette& p, int level, int index, double fragileTimer) {
+    Point o = d.position(time);
+    if (fragileTimer < 0.0) {
+        const double rise = 1.0 + fragileTimer / .30;
+        if (rise > 0.0)
+            box(o.x, o.y - .135 - (1.0 - rise) * 1.35, o.z, d.width, .27, d.depth, p.edge);
+        return;
+    }
     const bool ferry = d.period > 0;
     const Color stone = index % 2 == 0 ? p.stone : mix(p.stone,p.surface,0.18f);
-    const bool trembling = brittle && index < static_cast<int>(game.fragileTimers.size()) &&
-                           game.fragileTimers[static_cast<unsigned>(index)] > 0.0;
+    const bool trembling = fragileTimer > 0.0;
+    if (trembling) o.y += .025 * std::sin(time * 55.0);
     const Color top = trembling ? mix(p.surface,p.accent,0.25f) :
                       ferry ? mix(p.surface,p.edge,0.18f) : p.surface;
 
@@ -413,6 +421,7 @@ void machinery(const Game& game, const Palette& p, double time) {
     }
     for (unsigned i=0; i<game.relays.size(); ++i) {
         const Point relay = game.stage().relays[i];
+        if (!game.relayPresent(relay)) continue;
         cylinder(relay.x,relay.y+.08,relay.z,.38,.35,.16,p.stone,8);
         floorDisk(relay.x,relay.y+.165,relay.z,.30,.30,game.relays[i] ? cyan : p.accent,0.75f);
         if (game.relays[i]) {
@@ -429,7 +438,9 @@ void robot(const Game& g, const Palette& p, double displayTime) {
     const Point o=g.player;
     const double time = g.mode==Mode::Menu ? displayTime : g.time;
     double ground=-100;
-    for (const Deck& d : g.stage().decks) {
+    for (unsigned i = 0; i < g.stage().decks.size(); ++i) {
+        if (g.deckBroken(i)) continue;
+        const Deck& d = g.stage().decks[i];
         const Point top=d.position(time);
         if (std::abs(o.x-top.x) < d.width/2-.02 && std::abs(o.z-top.z) < d.depth/2-.02 &&
             top.y < o.y+.08) ground=std::max(ground,top.y);
@@ -572,14 +583,14 @@ void diamond(double x, double y, double r, Color c, bool fill) {
     glEnd();
 }
 
-void menu(const Game& g,double width,const Palette& p) {
+void menu(const Game& g,const Palette& p) {
     const double x = 48, y=42, w=475;
     panel(x,y,w,630,p.edge,.96f);
     textAt(x+26,y+31,1.7,"EXPEDIÇÃO DE MANUTENÇÃO",p.edge);
     textAt(x+24,y+74,5.3,"FAROL DE",white);
     textAt(x+21,y+144,8.3,"NÉVOA",p.accent);
     rect(x+25,y+215,w-50,1,p.edge,.37f);
-    textAt(x+25,y+239,1.60,"PINGO PRECISA REACENDER O FAROL",soft);
+    textAt(x+25,y+239,1.60,g.campaignComplete ? "CAMPANHA CONCLUÍDA" : "PINGO PRECISA REACENDER O FAROL",soft);
     const double button = y+284;
     for (int i=0; i<stageCount; ++i) {
         const bool selected=i==g.selected;
@@ -594,8 +605,7 @@ void menu(const Game& g,double width,const Palette& p) {
         textAt(x+77,top+15,1.8,stages[i].name,open ? white : soft);
         if (!open) textAt(x+w-120,top+17,1.4,"FECHADA",soft);
     }
-    textAt(x+25,y+602,1.45,g.campaignComplete ? "CAMPANHA CONCLUÍDA" : "ENTER  INICIAR     SETAS  ESCOLHER",p.edge);
-    textAt(width-269,668,1.5,"ESC  SAIR",soft);
+    textAt(x+25,y+602,1.45,"ENTER  INICIAR    SETAS  ESCOLHER    ESC  SAIR",p.edge);
 }
 
 void status(const Game& g,double width,const Palette& p) {
@@ -626,13 +636,12 @@ void status(const Game& g,double width,const Palette& p) {
 
 void modal(const Game& g,double width,const Palette& p) {
     const double centerX=width/2, w=520, y=255;
-    rect(0,0,width,720,ink,.62f);
     panel(centerX-w/2,y,w,204,p.edge);
     const bool complete=g.mode==Mode::Finished;
     const bool pause=g.mode==Mode::Pause;
     center(centerX,y+31,1.60,pause ? g.stage().name : "SINAL RESTAURADO",p.accent);
     center(centerX,y+63,3.35,pause ? "PAUSA" : complete ? "FAROL ACESO" : "FASE CONCLUÍDA",white);
-    center(centerX,y+108,1.65,pause ? "BACKSPACE  MENU" : complete ? "OS TRÊS SINAIS ESTÃO EM REDE" :
+    center(centerX,y+108,1.65,pause ? "BACKSPACE  MENU" : complete ? "A LUZ VOLTOU AO ARQUIPÉLAGO" :
            stages[g.level+1].name,soft);
     rect(centerX-154,y+141,308,39,p.edge,.20f);
     center(centerX,y+153,1.75,pause ? "ENTER  RETOMAR" : complete ? "ENTER  VOLTAR AO MENU" :
@@ -667,19 +676,25 @@ void render(const Game& g,int width,int height,double displayTime) {
     const Point aim=title ? Point{-3.1,.85,4.7} :
                            Point{focus.x+.16,focus.y+.93,focus.z+3.1};
     perspective(aspect,eye,aim,p);
-    landscape(p,world.level,time);
+    landscape(p,world,time);
     for (unsigned i=0; i<world.stage().decks.size(); ++i)
-        deckArt(world.stage().decks[i],time,p,world.level,static_cast<int>(i),world);
+        deckArt(world.stage().decks[i],time,p,world.level,static_cast<int>(i),world.fragileTimers[i]);
     machinery(world,p,time);
     portal(world,p,time);
     robot(world,p,displayTime);
 
-    hudProjection(logicalWidth);
-    if (g.flash>0) rect(0,0,logicalWidth,720,p.accent,static_cast<float>(g.flash*.82));
-    if (title) menu(g,logicalWidth,p);
+    const double hudWidth=std::max(640.0,logicalWidth);
+    const double verticalMargin=(hudWidth-logicalWidth)/(2*aspect);
+    hudProjection(hudWidth,verticalMargin);
+    if (!title && g.flash>0)
+        rect(0,-verticalMargin,hudWidth,720+2*verticalMargin,p.accent,static_cast<float>(g.flash*.82));
+    if (title) menu(g,p);
     else {
-        status(g,logicalWidth,p);
-        if (g.mode!=Mode::Playing) modal(g,logicalWidth,p);
+        status(g,hudWidth,p);
+        if (g.mode!=Mode::Playing) {
+            rect(0,-verticalMargin,hudWidth,720+2*verticalMargin,ink,.62f);
+            modal(g,hudWidth,p);
+        }
     }
 }
 

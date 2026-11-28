@@ -4,6 +4,10 @@
 #include <GLFW/glfw3.h>
 #include <alsa/asoundlib.h>
 
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -12,6 +16,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <string>
 #include <system_error>
 
 namespace {
@@ -99,6 +104,11 @@ private:
     std::array<short,2048> samples{};
 };
 
+struct SavedProgress {
+    int unlocked = 0;
+    bool complete = false;
+};
+
 class Progress {
 public:
     Progress() {
@@ -108,28 +118,38 @@ public:
         else if (home && home[0]=='/') directory=std::filesystem::path(home)/".local/state/farol-de-nevoa";
     }
 
-    int unlocked() const {
+    SavedProgress load() const {
+        if (directory.empty()) return {};
+        if (!exists("progresso")) return legacy();
         std::ifstream file(directory / "progresso");
-        int value = 0;
-        if (file) file >> value;
-        else if (exists("farol-aceso")) value = farol::stageCount - 1;
-        else if (exists("fase-3")) value = 2;
-        else if (exists("fase-2")) value = 1;
-        return std::clamp(value, 0, farol::stageCount - 1);
+        int unlocked;
+        if (!(file >> unlocked) || unlocked < 0 || unlocked >= farol::stageCount) return legacy();
+        file >> std::ws;
+        if (file.eof()) {
+            // Prior builds kept the final-stage completion flag in a separate marker.
+            return {unlocked, unlocked == farol::stageCount - 1 && exists("farol-aceso")};
+        }
+        int complete;
+        if (!(file >> complete) || (complete != 0 && complete != 1)) return legacy();
+        file >> std::ws;
+        if (!file.eof()) return legacy();
+        return {unlocked, complete == 1 && unlocked == farol::stageCount - 1};
     }
-
-    bool complete() const { return unlocked() == farol::stageCount - 1 && exists("farol-aceso"); }
 
     void save(const Game& game) const {
         if (directory.empty()) return;
         std::error_code error;
-        std::filesystem::create_directories(directory,error);
+        std::filesystem::create_directories(directory, error);
         if (!error) {
-            std::ofstream file(directory / "progresso", std::ios::trunc);
-            if (file) file << game.unlocked << '\n';
-            if (game.campaignComplete) mark("farol-aceso");
+            // Lock the directory across the read and atomic replacement of the save file.
+            const int lock = open(directory.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+            if (lock >= 0) {
+                const bool saved = flock(lock, LOCK_EX) == 0 && writeProgress(game);
+                close(lock);
+                if (saved) return;
+            }
         }
-        if (error) std::fprintf(stderr,"Farol de Névoa: falha ao salvar progresso em %s\n",directory.c_str());
+        std::fprintf(stderr, "Farol de Névoa: falha ao salvar progresso em %s\n", directory.c_str());
     }
 
 private:
@@ -137,18 +157,35 @@ private:
 
     bool exists(const char* file) const {
         std::error_code error;
-        return !directory.empty() && std::filesystem::is_regular_file(directory/file,error);
+        return std::filesystem::is_regular_file(directory / file, error);
     }
 
-    void mark(const char* file) const {
-        if (exists(file)) return;
-        std::ofstream marker(directory/file,std::ios::app);
-        if (!marker) std::fprintf(stderr,"Farol de Névoa: falha ao gravar %s\n",file);
+    SavedProgress legacy() const {
+        if (exists("farol-aceso")) return {3, false};
+        if (exists("fase-3")) return {2, false};
+        if (exists("fase-2")) return {1, false};
+        return {};
+    }
+
+    bool writeProgress(const Game& game) const {
+        const auto previous = load();
+        const int unlocked = std::max(game.unlocked, previous.unlocked);
+        const bool complete = game.campaignComplete || previous.complete;
+        const std::string data = std::to_string(unlocked) + (complete ? " 1\n" : " 0\n");
+        const auto destination = directory / "progresso";
+        auto temporary = (directory / ".progresso-XXXXXX").string();
+        const int file = mkstemp(temporary.data());
+        if (file < 0) return false;
+        const bool written = write(file, data.data(), data.size()) == static_cast<ssize_t>(data.size());
+        const bool closed = close(file) == 0;
+        if (written && closed && std::rename(temporary.c_str(), destination.c_str()) == 0) return true;
+        std::remove(temporary.c_str());
+        return false;
     }
 };
 
 struct Input {
-    bool enter=false, back=false, menu=false, restart=false, jump=false;
+    bool enter=false, back=false, menu=false, restart=false, jumpPressed=false;
     int selection=0;
 };
 
@@ -160,7 +197,7 @@ void key(GLFWwindow* window,int key,int,int action,int) {
         case GLFW_KEY_ESCAPE: input.back=true; break;
         case GLFW_KEY_BACKSPACE: input.menu=true; break;
         case GLFW_KEY_R: input.restart=true; break;
-        case GLFW_KEY_SPACE: input.jump=true; break;
+        case GLFW_KEY_SPACE: input.jumpPressed=true; break;
         case GLFW_KEY_UP: case GLFW_KEY_LEFT: --input.selection; break;
         case GLFW_KEY_DOWN: case GLFW_KEY_RIGHT: ++input.selection; break;
         default: break;
@@ -207,11 +244,12 @@ int main(int argc,char** argv) {
     glfwSetKeyCallback(window,key);
 
     const Progress progress;
-    Game game(progress.unlocked(),progress.complete());
+    const auto saved = progress.load();
+    Game game(saved.unlocked, saved.complete);
     Audio audio;
     GLFWgamepadstate prior{};
     double last=glfwGetTime(), lag=0.0;
-    bool pendingJump=false;
+    bool pendingJumpPress=false;
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
 
@@ -222,7 +260,7 @@ int main(int argc,char** argv) {
         input.back |= pressed(GLFW_GAMEPAD_BUTTON_START) && game.mode != Mode::Menu;
         input.menu |= pressed(GLFW_GAMEPAD_BUTTON_BACK) && game.mode == Mode::Pause;
         input.enter |= pressed(GLFW_GAMEPAD_BUTTON_A) && game.mode != Mode::Playing;
-        input.jump |= pressed(GLFW_GAMEPAD_BUTTON_A) && game.mode == Mode::Playing;
+        input.jumpPressed |= pressed(GLFW_GAMEPAD_BUTTON_A) && game.mode == Mode::Playing;
         input.selection += (pressed(GLFW_GAMEPAD_BUTTON_DPAD_RIGHT) || pressed(GLFW_GAMEPAD_BUTTON_DPAD_DOWN)) -
                            (pressed(GLFW_GAMEPAD_BUTTON_DPAD_LEFT) || pressed(GLFW_GAMEPAD_BUTTON_DPAD_UP));
         if (game.mode==Mode::Menu) {
@@ -231,8 +269,11 @@ int main(int argc,char** argv) {
         } else if (input.back) game.back();
         if (input.menu && game.mode==Mode::Pause) game.mode=Mode::Menu;
         if (input.enter) game.confirm();
-        if (input.restart) game.respawn();
-        pendingJump=(pendingJump || input.jump) && game.mode==Mode::Playing;
+        if (input.restart) {
+            game.respawn();
+            pendingJumpPress=false;
+        }
+        pendingJumpPress=(pendingJumpPress || input.jumpPressed) && game.mode==Mode::Playing;
         input={};
         prior=pad;
 
@@ -240,6 +281,7 @@ int main(int argc,char** argv) {
         const int left = down(window,GLFW_KEY_A) || down(window,GLFW_KEY_LEFT) || held(GLFW_GAMEPAD_BUTTON_DPAD_LEFT);
         const int forward = down(window,GLFW_KEY_W) || down(window,GLFW_KEY_UP) || held(GLFW_GAMEPAD_BUTTON_DPAD_UP);
         const int back = down(window,GLFW_KEY_S) || down(window,GLFW_KEY_DOWN) || held(GLFW_GAMEPAD_BUTTON_DPAD_DOWN);
+        const bool jumpHeld = down(window,GLFW_KEY_SPACE) || held(GLFW_GAMEPAD_BUTTON_A);
         double x=right-left, z=forward-back;
         const float stickX=pad.axes[GLFW_GAMEPAD_AXIS_LEFT_X], stickY=pad.axes[GLFW_GAMEPAD_AXIS_LEFT_Y];
         if (x==0 && z==0 && farol::horizontalLength(stickX,stickY)>.19) { x=stickX; z=-stickY; }
@@ -249,8 +291,8 @@ int main(int argc,char** argv) {
         last=now;
         if (game.cue!=Cue::None) { audio.play(game.cue); game.cue=Cue::None; }
         while (lag>=farol::stepTime) {
-            game.tick({x,z,pendingJump});
-            pendingJump=false;
+            game.tick({x,z,pendingJumpPress,jumpHeld});
+            pendingJumpPress=false;
             if (game.cue!=Cue::None) {
                 if (game.cue==Cue::Clear) progress.save(game);
                 audio.play(game.cue);

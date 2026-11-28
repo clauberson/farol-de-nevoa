@@ -48,7 +48,7 @@ Controles reconhecidos pelo GLFW usam o analógico esquerdo ou direcional para m
 
 As fases liberadas e a conclusão da campanha ficam em `${XDG_STATE_HOME}/farol-de-nevoa`, com `~/.local/state/farol-de-nevoa` como padrão. O progresso agora é salvo no arquivo único `progresso`, permitindo adicionar fases sem criar novos marcadores. Uma nova sessão seleciona a última fase liberada.
 
-Marcadores antigos (`fase-2`, `fase-3` e `farol-aceso`) continuam sendo reconhecidos na primeira execução após a atualização. O jogo migra naturalmente para o arquivo `progresso` quando uma fase é concluída.
+O jogo ainda importa os marcadores da versão original. Nesse caso, o marcador de conclusão `farol-aceso` libera o Cais das Marés, a quarta fase. O jogo migra o salvamento ao concluir uma fase.
 
 ## Implementação e verificação
 
@@ -56,4 +56,4 @@ Marcadores antigos (`fase-2`, `fase-3` e `farol-aceso`) continuam sendo reconhec
 
 A física inclui salto variável, limite de queda relativo à altura mínima de cada fase, sombra do robô sobre plataformas e blocos e sinalização visual antes dos jatos de vapor. As seis fases reutilizam o mesmo formato de dados de `Stage`, com listas de plataformas, relés, blocos e perigos configuráveis.
 
-As novas fases agora também possuem mecânicas reais: a fase 4 usa o deslocamento vertical dos decks para criar a maré; a fase 5 aplica uma força senoidal lateral e exibe linhas de vento; e a fase 6 controla o ciclo de tremor, quebra e retorno das plataformas intermediárias.
+No Cais das Marés, as plataformas móveis carregam Pingo enquanto sobem e descem. Na Passarela de Rajadas, o vento empurra Pingo para os lados, e as caixas dão abrigo a favor do vento. Nas Telhas Frágeis, as plataformas frágeis quebram 0,8 s depois que Pingo pisa nelas e retornam após 2,5 s, se houver espaço. O marco fica em uma plataforma firme.
