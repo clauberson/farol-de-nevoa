@@ -109,19 +109,21 @@ public:
     }
 
     int unlocked() const {
-        if (exists("fase-3") || complete()) return 2;
-        return exists("fase-2") ? 1 : 0;
+        std::ifstream file(directory / "progresso");
+        int value = 0;
+        if (file) file >> value;
+        return std::clamp(value, 0, farol::stageCount - 1);
     }
 
-    bool complete() const { return exists("farol-aceso"); }
+    bool complete() const { return unlocked() == farol::stageCount - 1 && exists("farol-aceso"); }
 
     void save(const Game& game) const {
         if (directory.empty()) return;
         std::error_code error;
         std::filesystem::create_directories(directory,error);
         if (!error) {
-            if (game.unlocked>=1) mark("fase-2");
-            if (game.unlocked>=2) mark("fase-3");
+            std::ofstream file(directory / "progresso", std::ios::trunc);
+            if (file) file << game.unlocked << '\n';
             if (game.campaignComplete) mark("farol-aceso");
         }
         if (error) std::fprintf(stderr,"Farol de Névoa: falha ao salvar progresso em %s\n",directory.c_str());

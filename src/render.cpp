@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <string_view>
 
@@ -326,7 +327,7 @@ void crane(Point end, const Palette& p, double time, int level, bool energized) 
 
 void portal(const Game& g, const Palette& p, double time) {
     const Point o = g.stage().exit;
-    const bool active = g.activeRelays() == relayCount || g.mode == Mode::Menu;
+    const bool active = g.activeRelays() == g.relayCount() || g.mode == Mode::Menu;
     const Color c = active ? p.accent : shade(p.edge,0.52f);
     cylinder(o.x,o.y+.075,o.z,1.03,.93,.15,p.stone,12);
     floorDisk(o.x,o.y+.154,o.z,.83,.83,c,0.40f);
@@ -368,9 +369,10 @@ void machinery(const Game& game, const Palette& p, double time) {
     for (const Vent& v : game.stage().vents) {
         const Point o=v.base;
         const bool active=ventOn(v,time);
+        const bool warning=ventWarning(v,time);
         box(o.x,o.y+.035,o.z,v.width,.05,v.depth,shade(p.stone,.56f));
         for (int i=-2; i<=2; ++i)
-            box(o.x,o.y+.071,o.z+i*v.depth*.17,v.width*.84,.025,.061,active ? p.accent : p.edge);
+            box(o.x,o.y+.071,o.z+i*v.depth*.17,v.width*.84,.025,.061,active ? p.accent : warning ? p.sun : p.edge);
         if (active) {
             glDepthMask(GL_FALSE);
             for (unsigned i=0; i<15; ++i) {
@@ -411,8 +413,13 @@ void robot(const Game& g, const Palette& p, double displayTime) {
     double ground=-100;
     for (const Deck& d : g.stage().decks) {
         const Point top=d.position(time);
-        if (std::abs(o.x-top.x) < d.width/2-.20 && std::abs(o.z-top.z) < d.depth/2-.20 &&
+        if (std::abs(o.x-top.x) < d.width/2-.02 && std::abs(o.z-top.z) < d.depth/2-.02 &&
             top.y < o.y+.08) ground=std::max(ground,top.y);
+    }
+    for (const Block& b : g.stage().blocks) {
+        const double top=b.bottom.y+b.height;
+        if (std::abs(o.x-b.bottom.x) < b.width/2-.02 && std::abs(o.z-b.bottom.z) < b.depth/2-.02 &&
+            top < o.y+.08) ground=std::max(ground,top);
     }
     if (ground>-50)
         floorDisk(o.x,ground+.040,o.z,.44,.32,ink,static_cast<float>(0.62/(1+(o.y-ground)*.6)));
@@ -548,8 +555,8 @@ void diamond(double x, double y, double r, Color c, bool fill) {
 }
 
 void menu(const Game& g,double width,const Palette& p) {
-    const double x = 48, y=82, w=475;
-    panel(x,y,w,534,p.edge,.96f);
+    const double x = 48, y=42, w=475;
+    panel(x,y,w,630,p.edge,.96f);
     textAt(x+26,y+31,1.7,"EXPEDIÇÃO DE MANUTENÇÃO",p.edge);
     textAt(x+24,y+74,5.3,"FAROL DE",white);
     textAt(x+21,y+144,8.3,"NÉVOA",p.accent);
@@ -564,19 +571,19 @@ void menu(const Game& g,double width,const Palette& p) {
             rect(x+24,top,w-49,44,p.edge,.18f);
             rect(x+24,top,3,44,p.accent);
         } else rect(x+24,top+44,w-49,1,p.edge,.22f);
-        const char number[]{'0',static_cast<char>('1'+i),0};
+        char number[8]; std::snprintf(number,sizeof(number),"%02d",i+1);
         textAt(x+39,top+15,1.8,number,open ? p.accent : soft);
         textAt(x+77,top+15,1.8,stages[i].name,open ? white : soft);
         if (!open) textAt(x+w-120,top+17,1.4,"FECHADA",soft);
     }
-    textAt(x+25,y+476,1.55,g.campaignComplete ? "CAMPANHA CONCLUÍDA" : "ENTER  INICIAR     SETAS  ESCOLHER",p.edge);
+    textAt(x+25,y+602,1.45,g.campaignComplete ? "CAMPANHA CONCLUÍDA" : "ENTER  INICIAR     SETAS  ESCOLHER",p.edge);
     textAt(width-269,668,1.5,"ESC  SAIR",soft);
 }
 
 void status(const Game& g,double width,const Palette& p) {
     constexpr double top=27;
     panel(28,top,364,92,p.edge);
-    const char chapter[]{'0',static_cast<char>('1'+g.level),' ','/',' ','0','3',0};
+    char chapter[24]; std::snprintf(chapter,sizeof(chapter),"%02d / %02d",g.level+1,stageCount);
     textAt(45,top+13,1.65,chapter,p.accent);
     textAt(45,top+37,2.0,g.stage().name,white);
     textAt(45,top+64,1.55,g.stage().objective,soft);
@@ -627,7 +634,7 @@ void render(const Game& g,int width,int height,double displayTime) {
         preview.mode=Mode::Menu;
     }
     const Game& world=title ? preview : g;
-    const Palette& p=palettes[world.level];
+    const Palette& p=palettes[world.level % 3];
     glViewport(0,0,width,height);
     glDepthMask(GL_TRUE);
     glClearColor(p.sky.r,p.sky.g,p.sky.b,1);
