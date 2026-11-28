@@ -37,6 +37,9 @@ struct Stage {
     std::vector<Deck> decks;
     std::vector<Block> blocks;
     std::vector<Vent> vents;
+    double windStrength = 0.0;
+    double windPeriod = 0.0;
+    double fragileDelay = 0.0;
 };
 
 extern const std::array<Stage, stageCount> stages;
@@ -69,6 +72,7 @@ public:
     int support = -1, falls = 0;
     bool grounded = false, reachedCheckpoint = false;
     std::vector<bool> relays;
+    std::vector<double> fragileTimers;
     Cue cue = Cue::None;
     const char* message = "";
 

@@ -112,6 +112,9 @@ public:
         std::ifstream file(directory / "progresso");
         int value = 0;
         if (file) file >> value;
+        else if (exists("farol-aceso")) value = farol::stageCount - 1;
+        else if (exists("fase-3")) value = 2;
+        else if (exists("fase-2")) value = 1;
         return std::clamp(value, 0, farol::stageCount - 1);
     }
 

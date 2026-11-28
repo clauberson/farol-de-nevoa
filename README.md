@@ -10,8 +10,8 @@ Pingo, um robô de manutenção, atravessa um arquipélago de plataformas para r
 | Estaleiro Eólico | Balsa móvel e travessia sobre o vão. |
 | Espinha do Farol | Terraços altos e jatos de vapor. |
 | Cais das Marés | Plataformas que sobem e descem periodicamente. |
-| Passarela de Rajadas | Passarelas estreitas e caixas como abrigo. |
-| Telhas Frágeis | Rota elevada com telhas instáveis e vapor. |
+| Passarela de Rajadas | Rajadas horizontais periódicas e caixas como abrigo. |
+| Telhas Frágeis | Telhas que tremem, quebram após 0,8 s e retornam gradualmente. |
 
 ## Executar no Linux
 
@@ -48,8 +48,12 @@ Controles reconhecidos pelo GLFW usam o analógico esquerdo ou direcional para m
 
 As fases liberadas e a conclusão da campanha ficam em `${XDG_STATE_HOME}/farol-de-nevoa`, com `~/.local/state/farol-de-nevoa` como padrão. O progresso agora é salvo no arquivo único `progresso`, permitindo adicionar fases sem criar novos marcadores. Uma nova sessão seleciona a última fase liberada.
 
+Marcadores antigos (`fase-2`, `fase-3` e `farol-aceso`) continuam sendo reconhecidos na primeira execução após a atualização. O jogo migra naturalmente para o arquivo `progresso` quando uma fase é concluída.
+
 ## Implementação e verificação
 
 `src/game.cpp` contém os mapas, a física em passos de 120 Hz, a progressão e os marcos. `src/render.cpp` contém a câmera, os modelos geométricos e a interface. `src/main.cpp` implementa a janela, entrada, síntese dos efeitos sonoros e salvamento. A geometria, a arte e o áudio são gerados pelo próprio código do jogo.
 
 A física inclui salto variável, limite de queda relativo à altura mínima de cada fase, sombra do robô sobre plataformas e blocos e sinalização visual antes dos jatos de vapor. As seis fases reutilizam o mesmo formato de dados de `Stage`, com listas de plataformas, relés, blocos e perigos configuráveis.
+
+As novas fases agora também possuem mecânicas reais: a fase 4 usa o deslocamento vertical dos decks para criar a maré; a fase 5 aplica uma força senoidal lateral e exibe linhas de vento; e a fase 6 controla o ciclo de tremor, quebra e retorno das plataformas intermediárias.

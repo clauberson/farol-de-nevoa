@@ -210,6 +210,17 @@ void landscape(const Palette& p, int level, double time) {
         color(p.edge,a); vertex(x,waterY+0.014,z); vertex(x+length,waterY+0.014,z+0.15);
     }
     glEnd();
+    if (level == 4) {
+        glBegin(GL_LINES);
+        for (int i=0; i<18; ++i) {
+            const double z = 4.0 + i*2.15;
+            const double x = -5.2 + wrap(time*2.4+i*1.7, 10.4);
+            color(p.sun, static_cast<float>(0.25 + 0.12*std::sin(time*3+i)));
+            vertex(x, 1.35 + std::sin(time+i)*.12, z);
+            vertex(x+1.25, 1.35 + std::sin(time+i)*.12, z);
+        }
+        glEnd();
+    }
     for (unsigned i=1; i<42; ++i) {
         const double z = random01(i+122)*86-5;
         const double x = (i%2 ? 1 : -1)*(10+random01(i+511)*30);
@@ -239,11 +250,18 @@ void landscape(const Palette& p, int level, double time) {
     }
 }
 
-void deckArt(const Deck& d, double time, const Palette& p, int level, int index) {
+void deckArt(const Deck& d, double time, const Palette& p, int level, int index, const Game& game) {
     const Point o = d.position(time);
+    const bool brittle = level == 5;
+    const bool broken = brittle && index < static_cast<int>(game.fragileTimers.size()) &&
+                        game.fragileTimers[static_cast<unsigned>(index)] < 0.0;
+    if (broken) return;
     const bool ferry = d.period > 0;
     const Color stone = index % 2 == 0 ? p.stone : mix(p.stone,p.surface,0.18f);
-    const Color top = ferry ? mix(p.surface,p.edge,0.18f) : p.surface;
+    const bool trembling = brittle && index < static_cast<int>(game.fragileTimers.size()) &&
+                           game.fragileTimers[static_cast<unsigned>(index)] > 0.0;
+    const Color top = trembling ? mix(p.surface,p.accent,0.25f) :
+                      ferry ? mix(p.surface,p.edge,0.18f) : p.surface;
 
     box(o.x,o.y-.72,o.z,d.width-.16,1.22,d.depth-.16,stone);
     box(o.x,o.y-.135,o.z,d.width,0.27,d.depth,top);
@@ -651,7 +669,7 @@ void render(const Game& g,int width,int height,double displayTime) {
     perspective(aspect,eye,aim,p);
     landscape(p,world.level,time);
     for (unsigned i=0; i<world.stage().decks.size(); ++i)
-        deckArt(world.stage().decks[i],time,p,world.level,static_cast<int>(i));
+        deckArt(world.stage().decks[i],time,p,world.level,static_cast<int>(i),world);
     machinery(world,p,time);
     portal(world,p,time);
     robot(world,p,displayTime);
