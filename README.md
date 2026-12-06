@@ -1,5 +1,7 @@
 # Farol de Névoa
 
+**English overview:** A native Linux 3D platformer featuring six stages, fixed-step physics, controller support and procedural geometry and audio. The game runs without a commercial game engine.
+
 Pingo, um robô de manutenção, atravessa um arquipélago de plataformas para reacender um farol. Aproxime-se dos relés de cada fase para energizar o portal. Passe pelo portal para liberar a fase seguinte. Cada fase tem um marco que se ativa ao passar sobre ele.
 
 ![Capturas do menu, das fases e da tela de conclusão do Farol de Névoa](docs/capturas.png)
@@ -57,3 +59,23 @@ O jogo ainda importa os marcadores da versão original. Nesse caso, o marcador d
 A física inclui salto variável, limite de queda relativo à altura mínima de cada fase, sombra do robô sobre plataformas e blocos e sinalização visual antes dos jatos de vapor. As seis fases reutilizam o mesmo formato de dados de `Stage`, com listas de plataformas, relés, blocos e perigos configuráveis.
 
 No Cais das Marés, as plataformas móveis carregam Pingo enquanto sobem e descem. Na Passarela de Rajadas, o vento empurra Pingo para os lados, e as caixas dão abrigo a favor do vento. Nas Telhas Frágeis, as plataformas frágeis quebram 0,8 s depois que Pingo pisa nelas e retornam após 2,5 s, se houver espaço. O marco fica em uma plataforma firme.
+
+## Arquitetura / Architecture
+
+| Componente | Responsabilidade |
+| --- | --- |
+| `src/game.cpp` | Regras das fases, física a 120 Hz, progressão e checkpoints |
+| `src/render.cpp` | Renderização OpenGL, câmera, modelos e interface |
+| `src/main.cpp` | Janela, entrada, áudio e persistência |
+
+```mermaid
+flowchart LR
+    A[Input / GLFW] --> B[Game simulation]
+    B --> C[OpenGL renderer]
+    B --> D[Progress storage]
+    B --> E[Audio effects]
+```
+
+## Colaboração / Contributing
+
+Ao reportar um problema, informe distribuição Linux, versão do compilador, GPU/driver, fase e passos de reprodução. Para alterações, compile com `make` e verifique manualmente as fases e os controles afetados. Consulte o licenciamento do repositório antes de redistribuir o código.
