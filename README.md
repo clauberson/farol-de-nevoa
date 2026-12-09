@@ -1,72 +1,74 @@
 # Farol de Névoa
 
-**English overview:** A native Linux 3D platformer featuring six stages, fixed-step physics, controller support and procedural geometry and audio. The game runs without a commercial game engine.
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-Pingo, um robô de manutenção, atravessa um arquipélago de plataformas para reacender um farol. Aproxime-se dos relés de cada fase para energizar o portal. Passe pelo portal para liberar a fase seguinte. Cada fase tem um marco que se ativa ao passar sobre ele.
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-![Capturas do menu, das fases e da tela de conclusão do Farol de Névoa](docs/capturas.png)
+Pingo, a maintenance robot, crosses an archipelago of platforms to relight a lighthouse. Approach each stage's relays to energize the portal, then pass through it to unlock the next stage. Each stage has a checkpoint activated by crossing it.
 
-| Fase | Mecânica principal |
+![Menu, stages and completion screen](docs/capturas.png)
+
+| Stage | Main mechanic |
 | --- | --- |
-| Jardim de Captação | Terraços desencontrados e caixa de manutenção. |
-| Estaleiro Eólico | Balsa móvel e travessia sobre o vão. |
-| Espinha do Farol | Terraços altos e jatos de vapor. |
-| Cais das Marés | Plataformas que sobem e descem periodicamente. |
-| Passarela de Rajadas | Rajadas horizontais periódicas e caixas como abrigo. |
-| Telhas Frágeis | Telhas que tremem, quebram após 0,8 s e retornam gradualmente. |
+| Collection Garden | Staggered terraces and maintenance box |
+| Wind Shipyard | Moving raft and gap crossing |
+| Lighthouse Spine | High terraces and steam jets |
+| Tide Docks | Platforms that periodically rise and fall |
+| Gust Walkway | Periodic horizontal gusts and boxes for shelter |
+| Fragile Tiles | Tiles shake, break after 0.8 s and gradually return |
 
-## Executar no Linux
+## Run on Linux
 
-Execute o binário a partir do diretório deste projeto.
+Run the binary from the project directory.
 
 ```sh
 ./farol
 ```
 
-O binário entregue é ELF x86-64 e referencia glibc 2.34, libstdc++, GLFW 3, OpenGL e ALSA. Use uma sessão gráfica com um contexto OpenGL 2.1 compatível. Os efeitos sonoros usam o dispositivo ALSA padrão quando disponível. No menu, use Enter para iniciar a fase selecionada.
+The supplied binary is ELF x86-64 and references glibc 2.34, libstdc++, GLFW 3, OpenGL and ALSA. Use a graphical session with a compatible OpenGL 2.1 context. Sound uses the default ALSA device when available. Press Enter in the menu to start the selected stage. Building from source is recommended.
 
-## Compilar
+## Build
 
-Requer compilador C++17, Make, pkg-config e os pacotes de desenvolvimento de GLFW, OpenGL e ALSA. No Ubuntu, os pacotes de biblioteca são `libglfw3-dev`, `libgl-dev` e `libasound2-dev`.
+Requires a C++17 compiler, Make, pkg-config and GLFW, OpenGL and ALSA development packages. On Ubuntu, install `build-essential`, `pkg-config`, `libglfw3-dev`, `libgl-dev` and `libasound2-dev`.
 
 ```sh
 make
 ./farol
 ```
 
-## Controles
+## Controls
 
-| Teclado | Ação |
+| Keyboard | Action |
 | --- | --- |
-| WASD ou setas | Mover Pingo |
-| Espaço (segurar) | Saltar; solte para encurtar o salto |
-| R | Voltar ao último marco ou ao início da fase |
-| Esc | Pausar, retomar ou sair do menu inicial |
-| Backspace na pausa | Voltar ao menu |
-| Setas no menu | Selecionar uma fase liberada |
-| Enter | Confirmar, retomar ou avançar |
+| WASD or arrows | Move Pingo |
+| Space (hold) | Jump; release for a shorter jump |
+| R | Return to the last checkpoint or stage start |
+| Esc | Pause, resume or exit the initial menu |
+| Backspace while paused | Return to menu |
+| Arrows in menu | Select an unlocked stage |
+| Enter | Confirm, resume or advance |
 
-Controles reconhecidos pelo GLFW usam o analógico esquerdo ou direcional para mover, A para saltar ou confirmar, Start para pausar e Back/Select para voltar ao menu pela pausa. O HUD exibe a quantidade de relés configurada na fase, sem assumir um número fixo.
+GLFW-recognized controllers use the left stick or directional pad to move, A to jump or confirm, Start to pause, and Back/Select to return to the menu while paused. The HUD displays the stage's configured relay count rather than assuming a fixed number.
 
-As fases liberadas e a conclusão da campanha ficam em `${XDG_STATE_HOME}/farol-de-nevoa`, com `~/.local/state/farol-de-nevoa` como padrão. O progresso agora é salvo no arquivo único `progresso`, permitindo adicionar fases sem criar novos marcadores. Uma nova sessão seleciona a última fase liberada.
+Unlocked stages and campaign completion are stored in `${XDG_STATE_HOME}/farol-de-nevoa`, defaulting to `~/.local/state/farol-de-nevoa`. Progress is saved in a single `progresso` file so stages can be added without new markers. A new session selects the last unlocked stage.
 
-O jogo ainda importa os marcadores da versão original. Nesse caso, o marcador de conclusão `farol-aceso` libera o Cais das Marés, a quarta fase. O jogo migra o salvamento ao concluir uma fase.
+The game still imports original-version markers. In that case, the completion marker `farol-aceso` unlocks Tide Docks, the fourth stage. The save is migrated upon stage completion.
 
-## Implementação e verificação
+## Implementation and verification
 
-`src/game.cpp` contém os mapas, a física em passos de 120 Hz, a progressão e os marcos. `src/render.cpp` contém a câmera, os modelos geométricos e a interface. `src/main.cpp` implementa a janela, entrada, síntese dos efeitos sonoros e salvamento. A geometria, a arte e o áudio são gerados pelo próprio código do jogo.
+`src/game.cpp` contains maps, fixed-step 120 Hz physics, progression and checkpoints. `src/render.cpp` contains the camera, geometric models and UI. `src/main.cpp` implements the window, input, sound synthesis and saves. Geometry, art and audio are generated by the game code.
 
-A física inclui salto variável, limite de queda relativo à altura mínima de cada fase, sombra do robô sobre plataformas e blocos e sinalização visual antes dos jatos de vapor. As seis fases reutilizam o mesmo formato de dados de `Stage`, com listas de plataformas, relés, blocos e perigos configuráveis.
+Physics includes variable-height jumps, a fall limit relative to each stage's minimum height, the robot's shadow on platforms and blocks, and visual warnings before steam jets. All six stages reuse the same `Stage` data format with configurable lists of platforms, relays, blocks and hazards.
 
-No Cais das Marés, as plataformas móveis carregam Pingo enquanto sobem e descem. Na Passarela de Rajadas, o vento empurra Pingo para os lados, e as caixas dão abrigo a favor do vento. Nas Telhas Frágeis, as plataformas frágeis quebram 0,8 s depois que Pingo pisa nelas e retornam após 2,5 s, se houver espaço. O marco fica em uma plataforma firme.
+At Tide Docks, moving platforms carry Pingo as they rise and fall. At Gust Walkway, wind pushes Pingo sideways and boxes shelter him downwind. At Fragile Tiles, tiles break 0.8 s after Pingo steps onto them and return after 2.5 s if there is room. The checkpoint is on a solid platform.
 
-## Arquitetura / Architecture
+## Architecture
 
-| Componente | Responsabilidade |
+| Component | Responsibility |
 | --- | --- |
-| `src/game.cpp` | Regras das fases, física a 120 Hz, progressão e checkpoints |
-| `src/render.cpp` | Renderização OpenGL, câmera, modelos e interface |
-| `src/main.cpp` | Janela, entrada, áudio e persistência |
+| `src/game.cpp` | Stage rules, 120 Hz physics, progression and checkpoints |
+| `src/render.cpp` | OpenGL rendering, camera, models and UI |
+| `src/main.cpp` | Window, input, audio and persistence |
 
 ```mermaid
 flowchart LR
@@ -76,6 +78,10 @@ flowchart LR
     B --> E[Audio effects]
 ```
 
-## Colaboração / Contributing
+## Contributing
 
-Ao reportar um problema, informe distribuição Linux, versão do compilador, GPU/driver, fase e passos de reprodução. Para alterações, compile com `make` e verifique manualmente as fases e os controles afetados. Consulte o licenciamento do repositório antes de redistribuir o código.
+When reporting problems, include Linux distribution, compiler version, GPU/driver, stage and reproduction steps. Build with `make` and manually verify affected stages and controls. CI builds without opening a graphical window; it does not verify gameplay.
+
+## License
+
+Original code and documentation are licensed under [MIT](LICENSE), subject to the exclusions and attributions in [NOTICE](NOTICE).
