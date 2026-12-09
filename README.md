@@ -3,6 +3,7 @@
 **English** · [Português (Brasil)](README.pt-BR.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/clauberson/farol-de-nevoa/actions/workflows/ci.yml/badge.svg)](https://github.com/clauberson/farol-de-nevoa/actions/workflows/ci.yml)
 
 Pingo, a maintenance robot, crosses an archipelago of platforms to relight a lighthouse. Approach each stage's relays to energize the portal, then pass through it to unlock the next stage. Each stage has a checkpoint activated by crossing it.
 
