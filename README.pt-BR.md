@@ -3,6 +3,7 @@
 [English](README.md) · **Português (Brasil)**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/clauberson/farol-de-nevoa/actions/workflows/ci.yml/badge.svg)](https://github.com/clauberson/farol-de-nevoa/actions/workflows/ci.yml)
 
 **English overview:** A native Linux 3D platformer featuring six stages, fixed-step physics, controller support and procedural geometry and audio. The game runs without a commercial game engine.
 
